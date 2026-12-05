@@ -55,6 +55,20 @@
           <button id="inspect" type="submit">核对读签</button><output class="status" id="receipt-status" aria-live="polite">等待读签</output>
         </form>
       </section>
+      <section class="card detail" id="rework">
+        <div class="card-title"><div><h2>返修台</h2><p>封边、夹标、记价都记进同一工单</p></div><button class="quiet" id="plan-rework">规划返修</button></div>
+        <div class="rework-grid">
+          <label>封边<input id="seal-edge" placeholder="2.1>3.1" autocomplete="off"></label>
+          <button id="seal" class="quiet">封上</button>
+          <label>夹标<input id="clamp-edge" placeholder="7.1>0.1" autocomplete="off"></label>
+          <div class="pair-buttons"><button id="clamp" class="quiet">压夹</button><button id="unclamp" class="quiet">移夹</button></div>
+          <label>拆动代价<input id="cost-edge" placeholder="1.0>2.0" autocomplete="off"></label>
+          <div class="pair-buttons"><input id="cost-value" type="number" min="1" step="1" value="3" aria-label="拆动代价"><button id="set-cost" class="quiet">记价</button></div>
+        </div>
+        <p class="rework-state" id="rework-state">未封边 · 无夹标 · 未记价</p>
+        <div class="controls-actions"><button id="run-plan" class="primary" disabled>按规划接回新绳</button></div>
+        <p class="rework-state" id="plan-summary"></p>
+      </section>
     </div>
     <section class="card detail replay" aria-labelledby="replay-title">
       <div><h2 id="replay-title">工单重开</h2><p id="saved-state">未有操作</p></div>

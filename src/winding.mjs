@@ -15,9 +15,10 @@ export function measure(rig) {
   };
 }
 
-export function judge(rig, order) {
+export function judge(rig, order, sealed = []) {
   if (!Object.hasOwn(ORDERS, order)) throw new Error('工单要求无效。');
   const count = measure(rig);
+  if (rig?.steps.some((step) => sealed.includes(step.key))) return {...count, status: 'sealed'};
   if (!count.atExit) return {...count, status: 'waiting'};
   const passes = order === 'any' || count.signed === Number(order);
   return {...count, status: passes ? 'pass' : 'wrong'};

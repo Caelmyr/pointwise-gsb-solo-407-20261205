@@ -1,4 +1,4 @@
-import {ENTRY, EXIT, PEGS, ROPES, samePeg} from './drum.mjs';
+import {ENTRY, EXIT, PEGS, ROPES, SECTORS, samePeg} from './drum.mjs';
 
 export const MAP = {width: 864, height: 398, left: 102, top: 64, dx: 94, dy: 66};
 export const position = ([sector, level]) => [MAP.left + MAP.dx * sector, MAP.top + MAP.dy * (4 - level)];
@@ -65,7 +65,27 @@ function closedMark(ctx, x, y) {
   stroke(ctx, '#f17f85', [[x - 4, y + 4], [x + 4, y - 4]]);
 }
 
-export function draw(canvas, rig, alternate = null, specimen = null) {
+function clampMark(ctx, x, y) {
+  ctx.fillStyle = '#fff1bd';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 5);
+  ctx.lineTo(x + 5, y);
+  ctx.lineTo(x, y + 5);
+  ctx.lineTo(x - 5, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function markEdges(ctx, edges, mark) {
+  for (const {from, to} of edges) {
+    const pieces = Math.abs(from[0] - to[0]) === SECTORS - 1
+      ? seamPieces(from, to)
+      : [[position(from), position(to)]];
+    for (const [[x1, y1], [x2, y2]] of pieces) mark(ctx, (x1 + x2) / 2, (y1 + y2) / 2);
+  }
+}
+
+export function draw(canvas, rig, alternate = null, specimen = null, marks = null) {
   const ctx = canvas.getContext('2d');
   const {width, height, top, left, dx, dy} = MAP;
   ctx.fillStyle = '#132626';
@@ -102,6 +122,8 @@ export function draw(canvas, rig, alternate = null, specimen = null) {
   closedMark(ctx, left + dx * 4, top + dy * 1.5);
   route(ctx, alternate, true);
   route(ctx, rig);
+  markEdges(ctx, marks?.sealed ?? [], closedMark);
+  markEdges(ctx, marks?.clamps ?? [], clampMark);
   for (const peg of PEGS) {
     const [x, y] = position(peg);
     const fixed = samePeg(peg, ENTRY) || samePeg(peg, EXIT);

@@ -2,12 +2,14 @@ import {PEGS, ROPES, SECTORS, pegKey, samePeg} from './drum.mjs';
 import {judge, measure, ORDERS} from './winding.mjs';
 import {inspect, ledgerCsv, observedFromCsv} from './handoff.mjs';
 import {apply, readFile, reopen, writeFile} from './replay.mjs';
+import {sealedKeys} from './form.mjs';
+import {layoutOf, parseEdge, planRework} from './rework.mjs';
 import {draw, downloadCanvas, MAP, position} from './draw.mjs';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'drum-route/working-order-v1';
 const SIGN = (value) => value > 0 ? `+${value}` : String(value);
-const verdicts = {waiting: '尚未到出口', wrong: '绕向未满足工单', pass: '验通通过'};
+const verdicts = {waiting: '尚未到出口', wrong: '绕向未满足工单', pass: '验通通过', sealed: '实绳压到封边，需返修'};
 const fieldNames = {ropeId: '原绳号', endpoint: '真实出口', turns: '净绕', lastEdge: '最后一原边'};
 let form = reopen([]);
 let events = [];
@@ -15,6 +17,7 @@ let replayAt = null;
 let showPreview = true;
 let showAdopted = false;
 let selected = 0;
+let plan = null;
 
 function note(text, kind = '') {
   $('notice').textContent = text;
@@ -43,9 +46,26 @@ function dispatch(event, message) {
   try {
     form = apply(form, event);
     events = [...events, event];
+    plan = null;
     if (event.type === 'preview') showPreview = true;
     if (event.type === 'adopt') selected = form.adopted.length;
     if (['pull', 'release', 'hang'].includes(event.type)) showAdopted = false;
+    persist();
+    render();
+    note(message);
+  } catch (error) {
+    note(error.message, 'wrong');
+  }
+}
+
+function dispatchAll(list, message) {
+  if (replayAt !== null) return note('回到当前后可继续布绳。', 'wrong');
+  try {
+    for (const event of list) {
+      form = apply(form, event);
+      events = [...events, event];
+    }
+    showAdopted = false;
     persist();
     render();
     note(message);
@@ -96,7 +116,7 @@ function renderLedger(rig, caption) {
 function render() {
   const view = currentForm();
   const specimen = specimenOf(view);
-  const verdict = judge(view.rig, view.order);
+  const verdict = judge(view.rig, view.order, sealedKeys(view));
   const inReplay = replayAt !== null;
   const drawn = showAdopted && specimen ? specimen.rig : view.rig;
   const visiblePreview = showPreview && !showAdopted ? view.alternative?.rig : null;
@@ -111,6 +131,15 @@ function render() {
   $('adopt').disabled = inReplay || verdict.status !== 'pass';
   $('undo').disabled = inReplay || !view.rig?.steps.length;
   $('order').disabled = $('hang').disabled = $('set-preview').disabled = inReplay;
+  $('seal').disabled = $('clamp').disabled = $('unclamp').disabled = $('set-cost').disabled = inReplay;
+  $('plan-rework').disabled = inReplay;
+  $('run-plan').disabled = !plan || inReplay;
+  $('rework-state').textContent = view.sealed.length || view.clamps.length || Object.keys(view.costs).length
+    ? `封边 ${view.sealed.length} 条 · 夹标 ${view.clamps.length} 枚 · 记价 ${Object.keys(view.costs).length} 段`
+    : '未封边 · 无夹标 · 未记价';
+  $('plan-summary').textContent = plan
+    ? `拆 ${plan.removed.length} 段 · 新铺 ${plan.added.length} 段 · 共 ${plan.length} 段 · 净绕 ${SIGN(plan.signed)} · 过缝 ${plan.crossings} 次`
+    : '';
   $('show-preview').disabled = !view.alternative;
   $('show-preview').textContent = showPreview && view.alternative ? '隐藏备选' : '看备选';
   $('preview').value = view.alternative?.name ?? '';
@@ -134,7 +163,7 @@ function render() {
     button.disabled = inReplay;
     button.setAttribute('aria-current', samePeg(peg, drawn?.tip) ? 'true' : 'false');
   }
-  draw($('drum'), drawn, visiblePreview, showAdopted ? specimen : null);
+  draw($('drum'), drawn, visiblePreview, showAdopted ? specimen : null, view);
   const caption = showAdopted && specimen ? `原绳签 V${specimen.version} · ${drawn.ropeId}` : drawn ? `当前实绳 · ${drawn.ropeId}` : '当前实绳';
   renderLedger(drawn, caption);
 }
@@ -151,6 +180,7 @@ function loadWork(text) {
   selected = form.adopted.length;
   showAdopted = false;
   showPreview = true;
+  plan = null;
   if (form.rig) $('rope').value = form.rig.ropeId;
   persist();
   resetReceipt();
@@ -198,6 +228,50 @@ $('receipt').addEventListener('submit', (event) => {
 });
 $('timeline').addEventListener('input', () => {replayAt = Number($('timeline').value); resetReceipt(); render();});
 $('end-replay').addEventListener('click', () => {replayAt = null; resetReceipt(); render();});
+const edgeInput = (id) => {
+  try {
+    return parseEdge($(id).value);
+  } catch (error) {
+    note(error.message, 'wrong');
+    return null;
+  }
+};
+$('seal').addEventListener('click', () => {
+  const edge = edgeInput('seal-edge');
+  if (edge) dispatch({type: 'seal', ...edge}, `已封住，两向都不可再铺。`);
+});
+$('clamp').addEventListener('click', () => {
+  const edge = edgeInput('clamp-edge');
+  if (edge) dispatch({type: 'clamp', ...edge}, '夹标已压到当前实绳段。');
+});
+$('unclamp').addEventListener('click', () => {
+  const edge = edgeInput('clamp-edge');
+  if (edge) dispatch({type: 'unclamp', ...edge}, '夹标已移走。');
+});
+$('set-cost').addEventListener('click', () => {
+  const edge = edgeInput('cost-edge');
+  if (edge) dispatch({type: 'cost', ...edge, cost: Number($('cost-value').value)}, '拆动代价已记。');
+});
+$('plan-rework').addEventListener('click', () => {
+  const view = currentForm();
+  try {
+    const required = view.order === 'any' ? measure(view.rig).signed : Number(view.order);
+    plan = planRework({route: layoutOf(view), sealed: view.sealed, clamps: view.clamps, costs: view.costs, required});
+    if (plan) note(`规划好了：拆 ${plan.removed.length} 段，新铺 ${plan.added.length} 段。`);
+    else note('封边后接不回去，调整夹标或封边。', 'wrong');
+  } catch (error) {
+    plan = null;
+    note(error.message, 'wrong');
+  }
+  render();
+});
+$('run-plan').addEventListener('click', () => {
+  if (!plan) return;
+  const list = [{type: 'hang', ropeId: $('rope').value}, ...plan.targets.map((peg) => ({type: 'pull', peg}))];
+  const count = plan.targets.length;
+  plan = null;
+  dispatchAll(list, `已按规划接回 ${count} 段，验通后可采用。`);
+});
 $('save').addEventListener('click', () => download(new Blob([writeFile(events)], {type: 'application/json'}), 'drum-route-order.json'));
 $('load').addEventListener('change', async () => {
   const file = $('load').files[0];

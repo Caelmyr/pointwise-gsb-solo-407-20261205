@@ -524,6 +524,44 @@ tbody tr[data-seam=true] td {
   width: fit-content;
 }
 
+.rework-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.rework-grid label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.rework-grid input {
+  width: 100%;
+  display: block;
+  margin-top: 4px;
+}
+
+.rework-grid .pair-buttons {
+  display: flex;
+  gap: 7px;
+}
+
+.rework-grid .pair-buttons input {
+  width: 64px;
+  margin-top: 0;
+}
+
+.rework-state {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 8px 0;
+}
+
+#rework .controls-actions {
+  margin-top: 2px;
+}
+
 .replay {
   display: grid;
   grid-template-columns: auto 1fr auto;

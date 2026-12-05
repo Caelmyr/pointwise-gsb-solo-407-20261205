@@ -1,16 +1,20 @@
 import {isPeg, ROPES} from './drum.mjs';
 import {hang, pull, releaseLast} from './rig.mjs';
-import {adopt, chooseOrder, openForm, previewRoute} from './form.mjs';
+import {adopt, chooseOrder, clampEdge, openForm, previewRoute, priceEdge, sealEdge, sealedKeys, unclampEdge} from './form.mjs';
 
 export function apply(form, event) {
   switch (event?.type) {
     case 'hang': return {...form, rig: hang(event.ropeId)};
     case 'pull': {
       if (!isPeg(event.peg)) throw new Error('原孔坐标无效。');
-      return {...form, rig: pull(form.rig, event.peg)};
+      return {...form, rig: pull(form.rig, event.peg, {sealed: sealedKeys(form)})};
     }
     case 'release': return {...form, rig: releaseLast(form.rig)};
     case 'order': return chooseOrder(form, event.order);
+    case 'seal': return sealEdge(form, event.from, event.to);
+    case 'clamp': return clampEdge(form, event.from, event.to);
+    case 'unclamp': return unclampEdge(form, event.from, event.to);
+    case 'cost': return priceEdge(form, event.from, event.to, event.cost);
     case 'preview': {
       if (event.name && !Object.hasOwn(ROPES, event.ropeId)) throw new Error('备选原绳无效。');
       return previewRoute(form, event.name, event.ropeId);
