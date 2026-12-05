@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152323">
+  <title>Drum Route · 鼓绳工坊</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><div><div class="name">DRUM ROUTE</div><div class="zh-brand">鼓绳工坊</div></div></div>
+    <nav aria-label="工作区"><a href="#workbench">鼓面</a><a href="#ledger">原边账</a><a href="#handoff">交接台</a></nav>
+    <div class="station"><span></span> 八扇五层鼓</div>
+  </header>
+  <main id="workbench">
+    <div class="title"><div><h1>在鼓面布一根绳</h1><p>从 1·0 入口拉向 1·4 出口。工作图两侧接回同一条缝。</p></div><span id="live-status" class="status" role="status">等待挂绳</span></div>
+    <div class="work-grid">
+      <section class="card drawing" aria-label="鼓面工作图">
+        <div class="card-title"><div><h2>鼓面工作图</h2><p>角扇 S0–S7 · 高度 H0–H4</p></div><button class="quiet" id="show-preview" disabled>看备选</button></div>
+        <div class="map-frame"><div class="map-scroll"><div class="map" id="map">
+          <canvas id="drum" width="864" height="398" aria-label="鼓面实绳及方向图"></canvas>
+          <div id="peg-buttons" class="peg-buttons" aria-label="真实原孔"></div>
+        </div></div></div>
+        <div class="map-key"><span><i class="line rope"></i>实绳</span><span><i class="line seam"></i>同一鼓缝</span><span><i class="line closed"></i>封边</span><span><i class="dot"></i>当前绳端</span><span class="keyboard">方向键：逐孔拉绳</span></div>
+        <p class="notice" id="notice" role="status">选绳挂到入口，然后点实体邻孔。</p>
+      </section>
+      <aside class="card controls" aria-label="拉绳表单">
+        <h2>拉绳表单</h2>
+        <label for="rope">原绳</label>
+        <div class="pair"><select id="rope"><option value="R17">R17 · 朱红绳</option><option value="B17">B17 · 潮蓝绳</option></select><button id="hang">挂绳</button></div>
+        <label for="order">本次工单</label>
+        <select id="order"><option value="any">任意实绕</option><option value="+1">正绕一圈 +1</option><option value="0">零绕 0</option><option value="-1">反绕一圈 −1</option></select>
+        <div class="metrics"><div><span>实长</span><output id="length">0</output></div><div><span>净绕</span><output id="turns">0</output></div><div><span>穿缝</span><output id="crossings">0</output></div><div><span>提升角</span><output id="lift">1</output></div></div>
+        <div class="controls-actions"><button class="quiet" id="undo">撤回一段</button><button class="primary" id="adopt" disabled>采用原绳</button></div>
+        <div class="preview"><label for="preview">备选绳路</label>
+        <div class="pair"><select id="preview"><option value="">不显示</option><option value="same_exit_zero">直上 · 零绕</option><option value="raw_twice_net_zero">跨缝两次 · 零绕</option><option value="positive">跨缝三次 · 正绕</option><option value="negative">绕鼓一圈 · 反绕</option></select><button class="quiet" id="set-preview">预看</button></div>
+        <p id="preview-summary">预看使用所选原绳。</p></div>
+      </aside>
+    </div>
+    <div class="detail-grid">
+      <section class="card detail" id="ledger">
+        <div class="card-title"><div><h2>逐段原边账</h2><p id="ledger-caption">当前实绳</p></div><button class="quiet" id="ledger-source" disabled>看原签</button></div>
+        <div class="table-scroll"><table><thead><tr><th scope="col">段</th><th scope="col">从原孔</th><th scope="col">到原孔</th><th scope="col">角向</th><th scope="col">提升角</th><th scope="col">原缝</th></tr></thead><tbody id="edges"></tbody></table></div>
+      </section>
+      <section class="card detail" id="handoff">
+        <div class="card-title"><div><h2>原绳交接</h2><p id="adoption-caption">还没有采用原绳</p></div><select id="version" aria-label="原绳版本" disabled></select></div>
+        <div class="file-actions"><button id="png" class="quiet" disabled>下载原绳 PNG</button><button id="csv" class="quiet" disabled>逐边 CSV</button><label class="file-button">从 CSV 读签<input type="file" id="load-csv" accept=".csv,text/csv"></label></div>
+        <form id="receipt" class="receipt">
+          <label>原绳号<input name="ropeId" placeholder="R17" autocomplete="off"></label>
+          <label>真实出口<input name="endpoint" placeholder="1.4" autocomplete="off"></label>
+          <label>净绕<input name="turns" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+          <label>最后一原边<input name="lastEdge" placeholder="1.3>1.4" autocomplete="off"></label>
+          <button id="inspect" type="submit">核对读签</button><output class="status" id="receipt-status" aria-live="polite">等待读签</output>
+        </form>
+      </section>
+    </div>
+    <section class="card detail replay" aria-labelledby="replay-title">
+      <div><h2 id="replay-title">工单重开</h2><p id="saved-state">未有操作</p></div>
+      <div class="replay-timeline"><label for="timeline">复盘位置</label><input id="timeline" type="range" min="0" max="0" value="0"><output id="event-count">0 / 0</output><button class="quiet" id="end-replay">回到当前</button></div>
+      <div class="file-actions"><button class="quiet" id="save">保存工单</button><label class="file-button">打开工单<input type="file" id="load" accept=".json,application/json"></label></div>
+    </section>
+  </main>
+</body>
+</html>
